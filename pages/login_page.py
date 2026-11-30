@@ -1,6 +1,7 @@
 import re
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
 from config import BASE_URL, DEFAULT_TIMEOUT
+from pages.navigation_page import register_got_it_modal_handler
 
 class LoginPage:
     """Page Object for Datum Bio PGX Login and Authentication Page."""
@@ -8,6 +9,7 @@ class LoginPage:
     def __init__(self, page: Page, base_url: str = BASE_URL):
         self.page = page
         self.base_url = base_url
+        register_got_it_modal_handler(page)
 
         # Locators (Rule 4: getByRole / getByText for buttons and interactive controls)
         self.username_input = page.locator("#username")

@@ -2,6 +2,33 @@ import re
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
 from config import BASE_URL, DEFAULT_TIMEOUT
 
+
+def register_got_it_modal_handler(page: Page):
+    """
+    Registers a Playwright locator handler for the 'Got it, thanks!' modal.
+    Whenever this popup appears (immediately after login or a few seconds later)
+    and blocks any action, Playwright automatically clicks 'Got it, thanks!'
+    and resumes the blocked action seamlessly.
+    Rule 4: Uses get_by_role(), never CSS classes.
+    """
+    if getattr(page, "_got_it_handler_registered", False):
+        return
+
+    got_it_btn = page.get_by_role("button", name=re.compile(r"Got it,\s*thanks!?", re.I))
+
+    def _handle_got_it(locator):
+        try:
+            locator.first.click(force=True)
+        except Exception:
+            pass
+
+    try:
+        page.add_locator_handler(got_it_btn, _handle_got_it)
+        setattr(page, "_got_it_handler_registered", True)
+    except Exception:
+        pass
+
+
 class NavigationPage:
     """
     Page Object for 'Pages and Navigation' tasks.
@@ -11,18 +38,21 @@ class NavigationPage:
     def __init__(self, page: Page, base_url: str = BASE_URL):
         self.page = page
         self.base_url = base_url.rstrip("/")
+        register_got_it_modal_handler(page)
 
-    def dismiss_modal_if_present(self):
-        """Dismisses the 'Got it, thanks!' Quick Mode Switch modal if present."""
+    def dismiss_modal_if_present(self, wait_ms: int = 1500):
+        """Dismisses the 'Got it, thanks!' Quick Mode Switch modal if it appears (even with a short delay)."""
         try:
-            # Check for "Got it, thanks!" button
             got_it_btn = self.page.get_by_role("button", name=re.compile(r"Got it,\s*thanks!?", re.I))
             if got_it_btn.count() == 0:
                 got_it_btn = self.page.get_by_text(re.compile(r"Got it,\s*thanks!?", re.I))
-            if got_it_btn.count() > 0 and got_it_btn.first.is_visible():
+            try:
+                got_it_btn.first.wait_for(state="visible", timeout=wait_ms)
                 got_it_btn.first.click(force=True)
-                self.page.wait_for_timeout(400)
+                got_it_btn.first.wait_for(state="hidden", timeout=3000)
                 return
+            except PlaywrightTimeoutError:
+                pass
 
             # Check for close 'X' button on modal if Got It button isn't found
             close_btn = self.page.get_by_role("button", name=re.compile(r"close", re.I))

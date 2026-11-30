@@ -1,6 +1,7 @@
 import re
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
 from config import DEFAULT_TIMEOUT
+from pages.navigation_page import register_got_it_modal_handler
 
 class ClinicalPage:
     """
@@ -11,6 +12,7 @@ class ClinicalPage:
     def __init__(self, page: Page, base_url: str = "https://pgx-dev.datum.bio/clinical"):
         self.page = page
         self.base_url = base_url
+        register_got_it_modal_handler(page)
 
         # Locators adhering strictly to Rule 4 (getByRole / getByText)
         self.enter_gene_panel_manually_btn = page.get_by_role("button", name=re.compile(r"Enter Gene Panel Manually", re.I))
