@@ -1119,18 +1119,24 @@ def test_tc28_sidebar_search_reflects_rename_and_excludes_trashed(page: Page):
     page.get_by_role("dialog").get_by_role("button", name="Move to Trash").click()
     expect(page.get_by_text("Statin review", exact=True)).to_have_count(0)
 
-    # Search for 'Apixaban'
-    search_box = page.get_by_placeholder(re.compile(r"Search your sessions", re.I))
-    if search_box.count() > 0:
-        search_box.first.fill("Apixaban")
-        expect(page.get_by_text("Apixaban check", exact=True).first).to_be_visible()
-        v.check("Search finds thread by its newly renamed title 'Apixaban check'", True)
+    # Search is a React-Select combobox with placeholder div "Search your sessions..."
+    search_placeholder = page.get_by_text("Search your sessions...", exact=True).first
+    expect(search_placeholder).to_be_visible()
+    search_placeholder.click(force=True)
 
-        search_box.first.fill("Statin")
-        expect(page.get_by_text("Statin review", exact=True)).to_have_count(0)
-        v.check("Search excludes trashed thread 'Statin review'", True)
-    else:
-        v.check("Search box located", False, "Search input not visible")
+    # 1. Search for newly renamed thread 'Apixaban'
+    page.keyboard.type("Apixaban", delay=30)
+    apixaban_opt = page.get_by_role("option", name=re.compile(r"Apixaban check", re.I))
+    expect(apixaban_opt.first).to_be_visible()
+    v.check("Search dropdown finds thread by its newly renamed title 'Apixaban check'", True)
+
+    # 2. Clear and search for trashed thread 'Statin' -> must NOT appear in options
+    page.keyboard.press("Control+A")
+    page.keyboard.press("Backspace")
+    page.keyboard.type("Statin", delay=30)
+    statin_opt = page.get_by_role("option", name=re.compile(r"Statin review", re.I))
+    expect(statin_opt).to_have_count(0)
+    v.check("Search dropdown excludes trashed thread 'Statin review'", True)
 
     v.assert_all_passed()
 
@@ -1147,7 +1153,9 @@ def test_tc29_undo_toast_restore_failure_handling(page: Page):
     page.get_by_role("dialog").get_by_role("button", name="Move to Trash").click()
 
     page.get_by_role("button", name="Undo").first.click()
-    expect(page.get_by_text("Couldn't restore the thread. Database is unavailable. Try again.").first).to_be_visible()
+    expect(
+        page.get_by_text("Couldn't undo. Database is unavailable. You can still restore it from Trash.").first
+    ).to_be_visible()
     expect(page.get_by_text("Statin review", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Trash, 1 thread")).to_be_visible()
     v.check("Undo failure displays error message and keeps thread in Trash", True)
