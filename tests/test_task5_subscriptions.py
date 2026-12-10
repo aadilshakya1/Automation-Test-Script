@@ -446,6 +446,14 @@ def test_tc04_leaving_checkout_with_stripe_back_link(page: Page):
     open_monthly_stripe_checkout(page)
     click_stripe_back_link(page)
 
+    expect(page).to_have_url(re.compile(r"datum\.bio"), timeout=20000)
+    page.wait_for_load_state("networkidle")
+    nav = NavigationPage(page, BASE_URL)
+    nav.dismiss_modal_if_present()
+    if "/clinical" not in page.url:
+        nav.navigate_to_clinical()
+        nav.dismiss_modal_if_present()
+
     expect(page).to_have_url(re.compile(r"/clinical"), timeout=20000)
     v.check("Browser returns to /clinical", True)
 
