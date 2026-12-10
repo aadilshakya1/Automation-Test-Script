@@ -93,8 +93,18 @@ def ensure_clinical_logged_in(page: Page) -> ClinicalPage:
 
     lp = LoginPage(page, BASE_URL)
     lp.navigate()
-    if lp.is_login_page_displayed():
-        lp.login(TEST_USERNAME, TEST_PASSWORD)
+
+    # Fast check: if Launch Platform is already visible (already logged in via storage_state/cookies),
+    # skip waiting 30s for #username and go straight to /clinical!
+    launch_btn = page.get_by_role("button", name=re.compile(r"Launch Platform", re.I)).or_(
+        page.get_by_text(re.compile(r"Launch Platform", re.I))
+    )
+    if launch_btn.count() == 0 or not launch_btn.first.is_visible():
+        try:
+            lp.username_input.wait_for(state="visible", timeout=5000)
+            lp.login(TEST_USERNAME, TEST_PASSWORD)
+        except Exception:
+            pass
 
     nav = NavigationPage(page, BASE_URL)
     nav.dismiss_modal_if_present()
