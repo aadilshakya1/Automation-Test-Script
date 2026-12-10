@@ -1,0 +1,83 @@
+name: "Fifth QA Task (Subscriptions & Stripe Checkout)"
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "Select subscription test section"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - "all"
+          - "starting"
+          - "checkout"
+          - "paying"
+          - "cancelling"
+      tc:
+        description: "Optional: single test case ID (e.g. tc01, tc02, tc07, tc10)"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: fifth-qa-task-subscriptions
+  cancel-in-progress: false
+
+jobs:
+  fifth-qa-task-subscriptions:
+    name: "Run Fifth QA Task (Subscriptions)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      PGX_URL: "https://pgx-dev.datum.bio/"
+      PGX_USERNAME: ${{ secrets.PGX_USERNAME }}
+      PGX_PASSWORD: ${{ secrets.PGX_PASSWORD }}
+      HEADLESS: "true"
+
+    steps:
+      - name: "Checkout repository"
+        uses: actions/checkout@v4
+
+      - name: "Set up Python 3.12"
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: "Install Python dependencies"
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: "Install Playwright Chromium & OS Dependencies"
+        run: |
+          playwright install --with-deps chromium
+
+      - name: "Execute Fifth QA Task (Subscriptions)"
+        run: |
+          TC="${{ github.event.inputs.tc }}"
+          PART="${{ github.event.inputs.part || 'all' }}"
+          if [ -n "$TC" ]; then
+            echo "Running single subscription test case: $TC"
+            python run_task5_subscriptions.py --tc "$TC"
+          else
+            echo "Running subscription section: $PART"
+            python run_task5_subscriptions.py --part "$PART"
+          fi
+
+      - name: "Upload Fifth QA Task Artifacts"
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fifth-qa-task-subscriptions-artifacts
+          path: |
+            artifacts/fifth-qa-task-report.html
+            artifacts/screenshots/
+          retention-days: 14
+          if-no-files-found: ignore
