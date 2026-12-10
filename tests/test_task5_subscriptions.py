@@ -606,18 +606,18 @@ def test_tc08_professional_persists_after_reload_and_new_context(page: Page, bro
         nav.navigate_to_clinical()
     v.check("Account remains Professional after reloading /clinical", is_account_professional(page, clinical))
 
-    # 2. New browser context with saved storage_state
+    # 2. New browser context with saved storage_state (reuse existing browser; never nest sync_playwright())
     state = browser_context.storage_state()
-    with sync_playwright() as p:
-        fresh_browser = p.chromium.launch(headless=HEADLESS)
-        fresh_context = fresh_browser.new_context(
-            storage_state=state,
-            viewport={"width": 1440, "height": 900},
-        )
+    fresh_context = browser_context.browser.new_context(
+        storage_state=state,
+        viewport={"width": 1440, "height": 900},
+    )
+    try:
         fresh_page = fresh_context.new_page()
         fresh_clinical = ensure_clinical_logged_in(fresh_page)
         still_pro = is_account_professional(fresh_page, fresh_clinical)
-        fresh_browser.close()
+    finally:
+        fresh_context.close()
 
     v.check("Account remains Professional in a new browser context with saved login", still_pro)
     v.assert_all_passed()
